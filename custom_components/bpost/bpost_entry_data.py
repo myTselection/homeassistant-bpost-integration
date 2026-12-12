@@ -65,11 +65,18 @@ class BpostEntryData:
 
         async def async_update_data() -> dict[str, Any]:
             try:
-                return await async_update_sensors(self.api)
+                data = await async_update_sensors(self.api)
             except BpostAuthenticationError as ex:
                 raise ConfigEntryAuthFailed(ex)
             except BpostConnectionError as ex:
                 raise UpdateFailed(f"Error communicating with bpost: {ex}") from ex
+
+            self.coordinator.update_interval = (
+                timedelta(minutes=10)
+                if data["binary_sensor"][BINARY_SENSOR_EXPECTING_PARCEL]["data"]
+                else timedelta(hours=1)
+            )
+            return data
 
         self.coordinator = DataUpdateCoordinator(
             hass,

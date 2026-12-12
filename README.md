@@ -17,6 +17,9 @@ Only features with a checked box are available at the moment. Other features are
 
 ### Entities
 
+Delivery information refreshes every 10 minutes while at least one parcel is expected,
+and every hour when no parcels are expected.
+
 #### Sensor
 
 * [x] The amount of parcels expected for delivery: `sensor.parcels_due`
@@ -55,13 +58,23 @@ Only show parcel details when at least one parcel is expected:
 type: conditional
 conditions:
   - entity: binary_sensor.expecting_parcel
-    state: "on"
+    state: 'on'
 card:
   type: markdown
-  title: bpost parcels
   content: >
     {% macro format_date(value) -%} {{ as_datetime(value).strftime('%a
     %d/%m/%Y') if value and as_datetime(value) else value }} {%- endmacro %}  {%
+    macro format_delivery_time(value) -%}
+      {%- if value is mapping -%}
+        {%- set start = value.get('time1') or value.get('start_time') or value.get('startTime') -%}
+        {%- set end = value.get('time2') or value.get('end_time') or value.get('endTime') -%}
+        {%- set day = value.get('day') or value.get('date') -%}
+        {%- if day -%}{{ format_date(day) }}{% endif -%}
+        {%- if start %} {{ start }}{% endif -%}
+        {%- if start and end %}–{% elif end %} tot {% endif -%}
+        {%- if end %}{{ end }}{% endif -%}
+      {%- elif value -%}{{ value }}{%- endif -%}
+    {%- endmacro %} {%
     set parcels = state_attr('sensor.parcels_due', 'parcels') or [] %} {% if
     parcels | count == 0 %} Geen pakjes verwacht {% else %} **{{
     states('sensor.parcels_due') }} bpost pakje{% if parcels | count > 1 %}s{%
@@ -78,13 +91,17 @@ card:
     details.get('lockerDetailsDropOff') or {} %} {% set pickup_ready =
     active_step.get('status') == 'active' and 'AVAILABLE' in
     active_step.get('knownProcessStep', '') %}
+    {% set delivery_time = format_delivery_time(
+    summary.get('expected_delivery_time_range') or
+    details.get('expectedDeliveryTimeRange')) | trim %}
       
     <details><summary><b>{{ details.get('senderCommercialName') or parcel.get('sender') or parcel.get('tracking_id','Parcel') }}</b>, Status: {{ details.get('activeStep',
     {}).get('label',{}).get('main',{}).get(language,'') }} {{
     details.get('activeStep',
     {}).get('label',{}).get('detail',{}).get(language,'') }}{% if
     parcel.get('expected_delivery') %} , Levering: {{
-    parcel.get('expected_delivery') }} {% endif %}, <a href='{{
+    parcel.get('expected_delivery') }} {% endif %}{% if delivery_time %},
+    Verwacht: {{ delivery_time }}{% endif %}, <a href='{{
     parcel.get('tracking_url') }}'>{{ parcel.get('tracking_id', 'Unknown')
     }}</a></summary> {% set events = details.get('events') or
     summary.get('events') or [] %} 
